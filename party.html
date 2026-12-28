@@ -124,7 +124,7 @@ async function bomb(){let who=rnd(N),done=false;const boom=performance.now()+600
 
 const S=true,T=false;
 const GAMES=[
-['🚦 الضوء الأخضر',S,reaction],
+['🚦 💵💵💲الضوء الأخضر',S,reaction],
 ['➕ جمع صح',S,()=>snap('المعادلة صحيحة',ok=>{const a=2+rnd(20),b=2+rnd(20);return txt(`<bdi dir="ltr">${a} + ${b} = ${a+b+(ok?0:pick([-2,-1,1,2]))}</bdi>`)},2600)],
 ['✖️ ضرب صح',S,()=>snap('المعادلة صحيحة',ok=>{const a=2+rnd(9),b=2+rnd(9);return txt(`<bdi dir="ltr">${a} × ${b} = ${a*b+(ok?0:pick([-a,a,1,-1]))}</bdi>`)},2800)],
 ['🎨 لون الكلمة',S,()=>snap('الكلمة تطابق لونها',ok=>{const c=[['أحمر','#ff5a5a'],['أزرق','#56a8ff'],['أخضر','#4fd17f'],['أصفر','#ffd84a']],a=rnd(4),b=ok?a:(a+1+rnd(3))%4;return txt(c[a][0],c[b][1])})],
