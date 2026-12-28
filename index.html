@@ -1,0 +1,90 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon192.png"><meta name="theme-color" content="#0f4c5c">
+<title>ديوانية الألعاب</title>
+<meta name="claude:search" content="عشر ألعاب بسيطة باللهجة العراقية بصفحة وحدة: چايخانة، لغز كلمات، إكس أو، الذاكرة، الحية وغيرها. A small collection of ten Arabic mini games.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f4c5c;--paper:#fbf3e0;--ink:#1e1a16;--brass:#e3b341;--tea:#a3341f;color-scheme:light}
+body{background:var(--bg);color:var(--paper);font:500 16px 'Tajawal',sans-serif;text-align:center;touch-action:manipulation}
+.wrap{max-width:460px;margin:auto;padding-block:14px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2{font-family:'Lalezar',sans-serif;font-weight:400;margin:0 0 12px;color:var(--brass)}
+button{font:800 18px 'Tajawal',sans-serif;background:var(--paper);color:var(--ink);border:0;border-radius:12px;padding:12px;cursor:pointer;user-select:none;-webkit-user-select:none}
+button:focus-visible{outline:3px solid var(--brass)}
+.g{display:grid;gap:8px;margin:12px auto;max-width:340px}
+.two{grid-template-columns:1fr 1fr}.three{grid-template-columns:repeat(3,1fr)}.four{grid-template-columns:repeat(4,1fr)}
+.sq button{aspect-ratio:1;font-size:32px;padding:0}
+#menu button{padding:18px 6px}#menu span{display:block;font-size:34px}
+.msg{min-height:1.6em;font-size:20px;font-weight:800}
+iframe{width:100%;height:calc(100vh - 90px);min-height:620px;border:0;border-radius:12px;background:var(--paper)}
+canvas{width:100%;max-width:340px;background:var(--paper);border-radius:12px;touch-action:none}
+input{font:inherit;font-size:22px;width:7em;text-align:center;padding:8px;border-radius:10px;border:0}
+</style>
+<div class="wrap" dir="rtl" lang="ar">
+ <div id="home"><h1>ديوانية الألعاب</h1><button id="install">📲 تنزيل التطبيق</button><p id="how" class="msg" hidden></p><div class="g two" id="menu"></div><a href="party.html" style="display:block;padding:14px;border-radius:12px;background:var(--brass);color:var(--ink);font-weight:800;font-size:20px;text-decoration:none">🎮 تحدي الأربعة (جماعية)</a></div>
+ <div id="play" hidden><button id="back">← كل الألعاب</button><h2 id="name"></h2><div id="area"></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id),rnd=n=>Math.random()*n|0;
+let timers=[],keyH=null;
+const later=(f,t)=>timers.push(setTimeout(f,t)),every=(f,t)=>{const id=setInterval(f,t);timers.push(id);return id};
+const el=(tag,props={},parent=$('area'))=>parent.appendChild(Object.assign(document.createElement(tag),props));
+const msg=t=>el('p',{className:'msg',textContent:t});
+const grid=c=>el('div',{className:'g '+c});
+const btn=(p,t,f)=>el('button',{textContent:t,onclick:f},p);
+const again=f=>btn(grid(''),'من جديد',()=>open(current));
+
+function frame(src){el('iframe',{src,title:'لعبة'})}
+function xo(){const m=msg('دورك (X)'),g=grid('three sq'),b=Array(9).fill('');let over=false,wait=false;
+ const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+ const win=p=>L.some(l=>l.every(i=>b[i]===p)),put=(i,p)=>{b[i]=p;c[i].textContent=p;if(win(p)){over=true;m.textContent=p==='X'?'فزت! 🎉':'فاز الحاسبة'}else if(b.every(Boolean)){over=true;m.textContent='تعادل'}};
+ const find=p=>{for(const l of L){const e=l.filter(i=>!b[i]);if(e.length===1&&l.filter(i=>b[i]===p).length===2)return e[0]}};
+ const c=b.map((_,i)=>btn(g,'',()=>{if(over||wait||b[i])return;put(i,'X');if(over)return;wait=true;later(()=>{const free=b.map((v,j)=>v?-1:j).filter(j=>j>=0);put(find('O')??find('X')??(b[4]?free[rnd(free.length)]:4),'O');wait=false},350)}));again()}
+function memory(){const m=msg('لگّي الأزواج'),g=grid('four sq'),d=['🫖','🌴','🐟','🍋','🧿','🐈','🍞','🏺'];const a=[...d,...d];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}
+ let open_=[],found=0,tries=0;a.forEach(s=>{const c=btn(g,'',()=>{if(c.textContent||open_.length===2)return;c.textContent=s;open_.push(c);if(open_.length<2)return;tries++;const [x,y]=open_;if(x.textContent===y.textContent){open_=[];if(++found===8)m.textContent='خلصتها بـ '+tries+' محاولة 🎉'}else later(()=>{x.textContent=y.textContent='';open_=[]},700)})});again()}
+function snake(){const m=msg('النقاط: 0'),cv=el('canvas',{width:300,height:300}),x=cv.getContext('2d');
+ let s=[[7,7]],d=[1,0],nd=d,food=[11,7],n=0;
+ const turn=(a,b)=>{if(a!==-d[0]||b!==-d[1])nd=[a,b]};
+ const g=grid('three');g.dir='ltr';[['',0],['▲',[0,-1]],['',0],['◀',[-1,0]],['▼',[0,1]],['▶',[1,0]]].forEach(([t,v])=>{const k=btn(g,t,()=>turn(...v));if(!v)k.style.visibility='hidden'});
+ keyH=e=>{const v={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(v){e.preventDefault();turn(...v)}};
+ const draw=()=>{x.clearRect(0,0,300,300);x.fillStyle='#a3341f';x.fillRect(food[0]*20+2,food[1]*20+2,16,16);x.fillStyle='#0f4c5c';s.forEach(p=>x.fillRect(p[0]*20+1,p[1]*20+1,18,18))};draw();
+ const id=every(()=>{d=nd;const h=[s[0][0]+d[0],s[0][1]+d[1]],eat=h[0]===food[0]&&h[1]===food[1],body=eat?s:s.slice(0,-1);
+  if(h.some(v=>v<0||v>14)||body.some(p=>p[0]===h[0]&&p[1]===h[1])){clearInterval(id);m.textContent='خسرت! نقاطك: '+n;return}
+  s=[h,...body];if(eat){m.textContent='النقاط: '+ ++n;do food=[rnd(15),rnd(15)];while(s.some(p=>p[0]===food[0]&&p[1]===food[1]))}draw()},180);again()}
+function guess(){const t=1+rnd(100);let n=0;msg('فكرت برقم من 1 إلى 100');const i=el('input',{type:'number',inputMode:'numeric',id:'num'}),m=msg('');
+ const go=()=>{const v=+i.value;if(!v)return;n++;m.textContent=v===t?'صح! بـ '+n+' محاولات 🎉':v<t?'أكبر ⬆️':'أصغر ⬇️';i.value=''};btn(grid(''),'خمّن',go);i.onkeydown=e=>{if(e.key==='Enter')go()};again()}
+function react(){msg('دوس من يصير أخضر');const b=btn(grid(''),'ابدي');b.style.height='220px';let state=0,t0,id;
+ b.onclick=()=>{if(state===0){state=1;b.textContent='انتظر...';b.style.background='#e58a7a';id=setTimeout(()=>{state=2;t0=performance.now();b.textContent='دوس!';b.style.background='#8fd48a'},1200+rnd(2500));timers.push(id)}else{clearTimeout(id);b.textContent=state===1?'استعجلت! دوس وعيد':Math.round(performance.now()-t0)+' ملي ثانية، دوس وعيد';b.style.background='';state=0}}}
+function math(){let score=0,left=30,ans;const t=msg(''),q=el('h2'),g=grid('three'),o=[0,1,2].map(()=>btn(g,'',e=>{if(left<=0)return;score+=+e.target.textContent===ans?1:-1;next()}));
+ const info=()=>t.textContent='الوقت: '+left+' | النقاط: '+score;
+ function next(){const a=2+rnd(11),b=2+rnd(11),mul=rnd(2);ans=mul?a*b:a+b;q.textContent=a+(mul?' × ':' + ')+b;q.dir='ltr';const p=rnd(3);o.forEach((k,i)=>k.textContent=ans+(i-p)*(1+(mul&&a>5)));info()}
+ next();const id=every(()=>{left--;info();if(!left){clearInterval(id);q.textContent='خلص الوقت!'}},1000);again()}
+function simon(){const m=msg('احفظ ترتيب الألوان'),g=grid('two sq'),col=['#c0341d','#2f8f4e','#2b6cb0','#d99a00'];let seq=[],at=0,lock=true;
+ const lit=i=>{c[i].style.opacity=1;later(()=>c[i].style.opacity=.4,300)};
+ const c=col.map((k,i)=>{const b=btn(g,'',()=>{if(lock)return;lit(i);if(seq[at]!==i){lock=true;m.textContent='غلط! وصلت للمرحلة '+seq.length;return}if(++at===seq.length){lock=true;later(round,800)}});b.style.background=k;b.style.opacity=.4;b.setAttribute('aria-label','لون '+(i+1));return b});
+ function round(){seq.push(rnd(4));at=0;m.textContent='المرحلة '+seq.length;seq.forEach((v,j)=>later(()=>lit(v),500+j*600));later(()=>lock=false,500+seq.length*600)}
+ later(round,500);again()}
+function mole(){let score=0,left=30,pos=-1;const m=msg(''),g=grid('three sq');const info=()=>m.textContent='الوقت: '+left+' | النقاط: '+score;
+ const c=Array.from({length:9},(_,i)=>btn(g,'',()=>{if(i===pos&&left>0){score++;c[i].textContent='';pos=-1;info()}}));info();
+ const a=every(()=>{if(pos>=0)c[pos].textContent='';pos=rnd(9);c[pos].textContent='🐭'},750);
+ const b=every(()=>{left--;info();if(!left){clearInterval(a);clearInterval(b);m.textContent='خلص! نقاطك: '+score}},1000);again()}
+
+const GAMES=[['🫖','حارس الچايخانة',()=>frame('chai.html')],['🧩','لغز الكلمات',()=>frame('lughz.html')],['❌','إكس أو',xo],['🧠','لعبة الذاكرة',memory],['🐍','الحية',snake],['🔢','خمّن الرقم',guess],['⚡','سرعة رد الفعل',react],['➗','حساب سريع',math],['🎨','ترتيب الألوان',simon],['🐭','صيد الفار',mole]];
+let current=0;
+function open(i){timers.forEach(t=>{clearTimeout(t);clearInterval(t)});timers=[];keyH=null;current=i;$('area').textContent='';$('home').hidden=i<0;$('play').hidden=i>=0?false:true;
+ if(i<0){$('home').hidden=false;return}$('home').hidden=true;const [ic,n,f]=GAMES[i];$('name').textContent=GAMES[i][1].length&&ic+' '+n;f();scrollTo(0,0)}
+GAMES.forEach(([ic,n],i)=>{const b=btn($('menu'),n,()=>open(i));b.prepend(Object.assign(document.createElement('span'),{textContent:ic}))});
+$('back').onclick=()=>open(-1);
+addEventListener('keydown',e=>keyH&&keyH(e));
+</script>
+<script>
+let ask=null;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('install').hidden=true;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e});
+addEventListener('appinstalled',()=>{$('install').hidden=true;$('how').hidden=true});
+$('install').onclick=async()=>{if(ask){ask.prompt();ask=null;return}
+ $('how').hidden=false;$('how').textContent=/iPhone|iPad|iPod/.test(navigator.userAgent)?'بالآيفون: دوس زر المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية»':'من قائمة المتصفح ⋮ اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»'};
+</script>

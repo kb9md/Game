@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>حارس الچايخانة</title>
+<meta name="claude:search" content="لعبة عربية باللهجة العراقية: قدّم الچاي للزباين بالنوع والشكر الصحيح قبل ما يخلص صبرهم. An Iraqi tea house time management game played by tapping.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* ثلاث طاولات فوق، صينية التحضير جوه. عالم واحد: كاشي أزرق ونحاس */
+:root{--tile:#0f4c5c;--tile2:#146074;--brass:#e3b341;--tea:#a3341f;--paper:#fbf3e0;--ink:#1e1a16;color-scheme:light}
+html,body{height:100%}
+body{background:var(--tile);background-image:repeating-conic-gradient(from 45deg,var(--tile) 0 25%,var(--tile2) 0 50%);background-size:44px 44px;color:var(--ink);font:500 16px 'Tajawal',sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.wrap{max-width:460px;margin:auto;height:100%;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,.big{font-family:'Lalezar',sans-serif;font-weight:400;margin:0}
+.hud{display:flex;justify-content:space-between;background:var(--ink);color:var(--paper);border-radius:12px;padding:6px 14px;font-size:18px;font-variant-numeric:tabular-nums}
+.tables{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0}
+button{font:inherit;color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.cust{flex:1;min-height:70px;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;align-items:center;column-gap:12px;text-align:right;background:var(--paper);border:3px solid var(--brass);border-radius:16px;padding:6px 14px}
+.cust .face{font-size:38px}
+.cust b{font-size:20px;display:block}
+.cust.empty{opacity:.45;border-style:dashed}
+.cust.bad{background:#f4b5a8}.cust.good{background:#bfe3b4}
+.bar{grid-column:1/-1;height:8px;background:#0002;border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:#2f8f4e}
+.tray{background:var(--brass);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.opt{background:var(--paper);border:3px solid transparent;border-radius:12px;padding:8px 2px;font-weight:800}
+.opt[aria-pressed=true]{background:var(--tea);color:#fff;border-color:var(--ink)}
+.hint{text-align:center;margin:0;font-weight:800;min-height:1.4em}
+.screen{position:fixed;inset:0;background:#0b2e38ee;display:grid;place-items:center;padding:24px;text-align:center;color:var(--paper)}
+.screen h1{font-size:44px;color:var(--brass)}
+.screen p{font-size:18px;line-height:1.7;max-width:32ch}
+.go{font:400 26px 'Lalezar',sans-serif;background:var(--brass);border:0;border-radius:14px;padding:8px 40px}
+</style>
+<div class="wrap" dir="rtl" lang="ar">
+ <div class="hud"><span>الدخل: <b id="score">0</b> دينار</span><span id="lives" aria-label="المحاولات الباقية">❤️❤️❤️</span></div>
+ <div class="tables" id="tables"></div>
+ <div class="tray">
+  <p class="hint" id="hint">اختار النوع والشكر، وبعدين دوس على الزبون</p>
+  <div class="row" id="teas"></div>
+  <div class="row" id="sugars"></div>
+ </div>
+</div>
+<div class="screen" id="screen" dir="rtl" lang="ar"><div>
+ <h1 id="title">حارس الچايخانة 🫖</h1>
+ <p id="msg">١. اختار نوع الچاي<br>٢. اختار الشكر<br>٣. دوس على الزبون اللي طلبه<br>لا تخلي صبرهم يخلص!</p>
+ <button class="go" id="go">يلا نبدي</button>
+</div></div>
+<script>
+const $=id=>document.getElementById(id);
+const TEAS=['سادة','بالهيل','حامض'],SUGARS=['بدون شكر','شكر وسط','شكر زيادة'];
+const PEOPLE=[['👴','أبو جاسم'],['👳','الحجي'],['👨','أبو علي'],['👩','أم حسين'],['🧔','الأسطة كريم'],['👵','الحجية'],['👨‍🎓','مصطفى'],['👩‍🏫','الست زينب']];
+let tea=null,sugar=null,score=0,lives=3,seats=[],running=false,last=0,wait=0,best=0;
+try{best=+localStorage.getItem('chai-best')||0}catch(e){}
+const rnd=n=>Math.random()*n|0;
+const els=[0,1,2].map(i=>{const b=document.createElement('button');b.className='cust empty';b.innerHTML='<span class="face"></span><span><b></b><span></span></span><span class="bar"><i></i></span>';b.onclick=()=>serve(i);$('tables').append(b);return b});
+function options(id,list,set){list.forEach((t,i)=>{const b=document.createElement('button');b.className='opt';b.textContent=t;b.setAttribute('aria-pressed','false');b.onclick=()=>{set(i);[...$(id).children].forEach((c,j)=>c.setAttribute('aria-pressed',String(i===j)))};$(id).append(b)})}
+options('teas',TEAS,i=>tea=i);options('sugars',SUGARS,i=>sugar=i);
+function clearPick(){tea=sugar=null;document.querySelectorAll('.opt').forEach(b=>b.setAttribute('aria-pressed','false'))}
+function draw(i){const s=seats[i],e=els[i];e.classList.toggle('empty',!s);
+ e.querySelector('.face').textContent=s?s.p[0]:'🪑';
+ e.querySelector('b').textContent=s?s.p[1]:'طاولة فارغة';
+ e.querySelector('b').nextSibling.textContent=s?'چاي '+TEAS[s.t]+'، '+SUGARS[s.s]:'';
+ e.querySelector('i').style.width=s?'100%':'0'}
+function arrive(){const free=[0,1,2].filter(i=>!seats[i]);if(!free.length)return;const i=free[rnd(free.length)];
+ const used=seats.filter(Boolean).map(s=>s.p),pool=PEOPLE.filter(p=>!used.includes(p));
+ const max=Math.max(6,15-score/600);seats[i]={p:pool[rnd(pool.length)],t:rnd(3),s:rnd(3),left:max,max};draw(i)}
+function flash(i,c){els[i].classList.add(c);setTimeout(()=>els[i].classList.remove(c),350)}
+function hud(){$('score').textContent=score;$('lives').textContent='❤️'.repeat(lives)+'🤍'.repeat(3-lives)}
+function serve(i){const s=seats[i];if(!running||!s)return;
+ if(tea===null||sugar===null){$('hint').textContent='أول شي اختار النوع والشكر';return}
+ if(s.t===tea&&s.s===sugar){const gain=250+Math.round(s.left/s.max*5)*50;score+=gain;seats[i]=null;draw(i);flash(i,'good');$('hint').textContent='عاشت إيدك! +'+gain}
+ else{s.left-=3;flash(i,'bad');$('hint').textContent='مو هذا طلبي!'}
+ clearPick();hud()}
+function tick(now){if(!running)return;const dt=Math.min((now-last)/1000,.1);last=now;
+ wait-=dt;if(wait<=0||!seats.some(Boolean)){arrive();wait=Math.max(2,5-score/2000)}
+ seats.forEach((s,i)=>{if(!s)return;s.left-=dt;const r=Math.max(0,s.left/s.max),bar=els[i].querySelector('i');bar.style.width=r*100+'%';bar.style.background=r<.3?'#c0341d':r<.6?'#d99a00':'#2f8f4e';
+  if(s.left<=0&&lives>0){seats[i]=null;lives--;draw(i);flash(i,'bad');$('hint').textContent=s.p[1]+' زعل وطلع!';hud()}});
+ if(lives<=0)return end();requestAnimationFrame(tick)}
+function end(){running=false;const record=score>best;if(record){best=score;try{localStorage.setItem('chai-best',best)}catch(e){}}
+ $('title').textContent=record?'رقم قياسي! 🏆':'سدّينا الچايخانة';
+ $('msg').textContent='دخلك: '+score+' دينار. أحسن نتيجة: '+best;$('go').textContent='العب مرة لخ';$('screen').hidden=false}
+function start(){score=0;lives=3;seats=[null,null,null];wait=0;clearPick();[0,1,2].forEach(draw);hud();$('hint').textContent='اختار النوع والشكر، وبعدين دوس على الزبون';$('screen').hidden=true;running=true;last=performance.now();requestAnimationFrame(tick)}
+$('go').onclick=start;[0,1,2].forEach(draw);
+</script>

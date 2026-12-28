@@ -1,0 +1,172 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>تحدي الأربعة</title>
+<meta name="claude:search" content="لعبة جماعية عربية من لاعب إلى أربعة على نفس الشاشة، بيها ٢٥ لعبة وكل لاعب إله زر واحد. A one-button party game collection for 1 to 4 players.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#171a2e;--card:#252a48;--fg:#f5f2e8;--gold:#ffc94a;color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:500 16px 'Tajawal',sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:800 17px 'Tajawal',sans-serif;border:0;border-radius:12px;background:var(--card);color:var(--fg);padding:10px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold)}
+h1{font:400 40px 'Lalezar',sans-serif;color:var(--gold);margin:0}
+.pad{padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#setup{max-width:480px;margin:auto;text-align:center;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#list button{font-size:14px}
+button[aria-pressed=true]{background:var(--gold);color:#221a00}
+#game{height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;max-width:600px;margin:auto;padding-block:8px}
+.players{display:flex;gap:8px;height:22%;min-height:100px;direction:ltr}
+.players button{flex:1;min-width:0;color:#fff;font-size:20px;touch-action:none;border-radius:18px;direction:rtl}
+.players button:disabled{opacity:.25}
+.players button.down{filter:brightness(1.4);transform:scale(.97)}
+.players b{display:block;font:400 30px 'Lalezar',sans-serif}
+.flip{transform:rotate(180deg)}
+.stage{flex:1;min-height:0;overflow:hidden;background:var(--card);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:4px}
+.big{font:400 40px 'Lalezar',sans-serif;line-height:1.25}
+.track{position:relative;width:90%;height:22px;background:#0006;border-radius:9px;direction:ltr}
+.track i{position:absolute;top:0;bottom:0}
+.cells{display:grid;grid-template-columns:repeat(3,34px);gap:3px;direction:ltr}
+.cells span{height:30px;background:#0005;border-radius:6px;display:grid;place-items:center}
+.cells .on{background:var(--gold)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bar button{padding:4px 12px;font-size:14px}
+</style>
+<div id="setup" class="pad" dir="rtl" lang="ar">
+ <h1>تحدي الأربعة</h1>
+ <div>كم لاعب؟</div><div class="row" id="count"></div>
+ <div class="row"><button id="all">كل الألعاب</button><button id="five">٥ عشوائي</button><button id="none">امسح</button></div>
+ <button id="go" style="background:#2f9e5b;font-size:22px"></button>
+ <div id="list"></div>
+</div>
+<div id="game" class="pad" dir="rtl" lang="ar" hidden>
+ <div class="players flip" id="pt"></div>
+ <div class="stage flip" id="st"></div>
+ <div class="bar"><button id="quit">خروج</button><b id="title"></b><button id="next" hidden></button></div>
+ <div class="stage" id="sb"></div>
+ <div class="players" id="pb"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id),rnd=n=>Math.random()*n|0,pick=a=>a[rnd(a.length)];
+const COLORS=['#d63c3c','#2477d6','#228a52','#a855c7'],NAMES=['الأحمر','الأزرق','الأخضر','البنفسجي'];
+let N=2,sel=new Set(),score=[],btns=[],gen=0,H={};
+const show=h=>{$('st').innerHTML=$('sb').innerHTML=h};
+const big=(t,s='')=>show(`<div class="big">${t}</div><div>${s}</div>`);
+function sleep(ms){const g=gen;return new Promise(r=>setTimeout(()=>{if(g===gen)r()},ms))}
+function enable(f){btns.forEach((b,i)=>b.disabled=!f(i))}
+const label=(i,t)=>btns[i].querySelector('span').textContent=t;
+const all=()=>[...Array(N).keys()];
+function points(){btns.forEach((b,i)=>b.querySelector('b').textContent=score[i])}
+function award(ids,n){ids.forEach(i=>score[i]+=n);points()}
+function names(ids){return ids.length?ids.map(i=>NAMES[i]).join(' و'):'محد'}
+/* الأعلى يفوز؛ null يعني ما إله نتيجة */
+function winners(v){const ok=v.filter(x=>x!==null);if(!ok.length)return[];const m=Math.max(...ok);return all().filter(i=>v[i]===m)}
+async function finish(v,info){const w=winners(v);award(w,3);big('الفايز: '+names(w),info||'+3 نقاط');await sleep(900)}
+
+/* ---- دوس من يكون صح: ٣ نقاط للكسب، أسرع واحد ياخذ النقطة ---- */
+async function snap(rule,make,speed=1900){
+ for(let r=1;r<=3;r++){
+  big('دوس بس من:',rule);enable(()=>false);await sleep(2000);
+  let cur,done=false,locked=new Set(),resolve;const won=new Promise(x=>resolve=x);
+  H={down(i){if(done||!cur||locked.has(i))return;if(cur.ok){done=true;award([i],1);resolve(i)}else{locked.add(i);btns[i].disabled=true;label(i,'غلط!')}}};
+  const wrongs=1+rnd(5);
+  all().forEach(i=>label(i,'دوس'));enable(()=>true);
+  for(let k=0;!done&&locked.size<N;k++){
+   const ok=k>=wrongs&&(k>wrongs+4||Math.random()<.6);
+      cur={ok};show(`<div>${rule}</div>${make(ok)}`);
+   await Promise.race([won.then(()=>{}),sleep(speed)]);
+   if(!done&&ok&&k>wrongs+6)break;
+  }
+  const w=done?await won:null;H={};big(w===null?'محد لحگ':'نقطة لـ'+NAMES[w]);await sleep(1300);
+ }
+}
+const txt=(t,c)=>`<div class="big" style="${c?'color:'+c:''}">${t}</div>`;
+const pair=(list,ok,sep)=>{const a=pick(list);let b=a;if(!ok)while(b[1]===a[1])b=pick(list);return txt(a[0]+sep+b[1])};
+const CAP=[['العراق','بغداد'],['مصر','القاهرة'],['الأردن','عمّان'],['سوريا','دمشق'],['لبنان','بيروت'],['تركيا','أنقرة'],['إيران','طهران'],['فرنسا','باريس'],['اليابان','طوكيو'],['قطر','الدوحة']];
+const IQ=[['بزون','قطة'],['باچر','غداً'],['هسه','الآن'],['ماكو','لا يوجد'],['شباچ','نافذة'],['خاشوگة','ملعقة'],['ماعون','صحن'],['زين','جيد'],['هواية','كثير'],['بلكت','ربما']];
+const FRUIT=['🍎','🍌','🍇','🍉','🍊'],OTHER=['🚗','⚽','🪑','🐟','👟','🔑','📱'];
+
+/* ---- ألعاب بنفس الوقت ---- */
+async function reaction(){for(let r=0;r<3;r++){big('🔴','استنى الأخضر');all().forEach(i=>label(i,'دوس'));enable(()=>true);let go=false,done=false,res;const p=new Promise(x=>res=x),out=new Set();
+ H={down(i){if(done||out.has(i))return;if(!go){out.add(i);btns[i].disabled=true;label(i,'استعجلت');if(out.size===N){done=true;res(null)}}else{done=true;res(i)}}};
+ sleep(1500+rnd(3000)).then(()=>{if(!done){go=true;big('🟢','هسه!')}});const w=await p;H={};if(w!==null)award([w],1);big(w===null?'كلكم استعجلتوا':'نقطة لـ'+NAMES[w]);await sleep(1500)}}
+async function race(){big('دوس بأسرع ما تگدر','٥ ثواني');await sleep(1800);const v=Array(N).fill(0);all().forEach(i=>label(i,'0'));enable(()=>true);H={down(i){label(i,++v[i])}};for(let s=5;s;s--){big(s,'دوس دوس!');await sleep(1000)}H={};await finish(v)}
+async function five(){big('وقّف عند ٥ ثواني','العداد يختفي، عدّ بگلبك');await sleep(2500);const v=Array(N).fill(null),t=Array(N).fill('—');let t0=performance.now();enable(()=>true);all().forEach(i=>label(i,'وقّف'));
+ H={down(i){const e=(performance.now()-t0)/1000;t[i]=e.toFixed(2);v[i]=-Math.abs(e-5);btns[i].disabled=true;label(i,'تم')}};big('⏱️','عدّ...');for(let k=0;k<90&&v.includes(null);k++)await sleep(100);H={};await finish(v,all().map(i=>NAMES[i]+': '+t[i]).join(' | '))}
+function mover(period){const t0=performance.now();return()=>{const x=((performance.now()-t0)/period)%2;return x<1?x:2-x}}
+const track=(pos,z,w)=>`<div class="track"><i style="left:${z*100}%;width:${w*100}%;background:#2f9e5b"></i><i style="left:${pos*98}%;width:2%;background:#fff"></i></div>`;
+async function animate(until,draw){while(!until()){draw();await sleep(30)}}
+async function center(){const v=Array(N).fill(null),m=mover(1100),end=performance.now()+12000;enable(()=>true);all().forEach(i=>label(i,'وقّف'));
+ H={down(i){v[i]=-Math.abs(m()-.5);btns[i].disabled=true;label(i,'تم')}};await animate(()=>!v.includes(null)||performance.now()>end,()=>show('<div>وقّف المؤشر بالنص</div>'+track(m(),.45,.1)));H={};await finish(v)}
+async function balloon(){const boom=2500+rnd(8000),t0=performance.now(),v=Array(N).fill(null);let p=0;enable(()=>true);all().forEach(i=>label(i,'انسحب'));
+ H={down(i){v[i]=p;btns[i].disabled=true;label(i,'أخذت '+p)}};await animate(()=>!v.includes(null)||performance.now()-t0>boom,()=>{p=(performance.now()-t0)/200|0;show(`<div style="font-size:${24+p}px">🎈</div><div class="big">${p}</div><div>انسحب قبل ما تنفجر</div>`)});H={};big('💥');await sleep(900);await finish(v,'أعلى واحد انسحب بأمان')}
+async function cats(){const need=3+rnd(4);big(`دوس عند البزونة رقم ${need}`,'عدّ وياي');await sleep(2500);const v=Array(N).fill(null);let n=0;enable(()=>true);all().forEach(i=>label(i,'دوس'));
+ H={down(i){v[i]=-Math.abs(n-need);btns[i].disabled=true;label(i,'تم')}};while(n<need+3&&v.includes(null)){const cat=Math.random()<.45;if(cat)n++;show(`<div class="big">${cat?'🐈':pick(OTHER)}</div><div>البزونة رقم ${need}</div>`);await sleep(850);show('');await sleep(150)}H={};await finish(v,'الصح هو الأقرب لرقم '+need)}
+
+/* ---- ألعاب بالتناوب: زر اللاعب اللي عليه الدور بس ---- */
+async function turns(rule,play,unit=''){const v=[];for(const i of all()){enable(()=>false);big('دور '+NAMES[i],rule);await sleep(2200);enable(j=>j===i);label(i,'دوس');v[i]=await play(i);H={};enable(()=>false);await sleep(1100)}await finish(v,unit)}
+const press=()=>new Promise(r=>H={down(){H={};r()}});
+async function dice(i){let n=1;const t=press();let done=false;t.then(()=>done=true);await animate(()=>done,()=>{n=1+rnd(99);big(n,'وقّف على أكبر رقم')});big(n);return n}
+async function target(i){const z=.1+Math.random()*.7,m=mover(850);let done=false;press().then(()=>done=true);const end=performance.now()+9000;await animate(()=>done||performance.now()>end,()=>show('<div>وقّف بالأخضر</div>'+track(m(),z,.12)));const d=Math.abs(m()*.98+.01-z-.06);big(d<.07?'بالضبط! 🎯':'قريب لو بعيد؟');return done?-d:-1}
+async function hold(i){big('اضغط وابقى ضاغط ٣ ثواني','بعدين فك');return new Promise(r=>{let t0;H={down(){t0=performance.now();big('✊','...')},up(){if(!t0)return;H={};const s=(performance.now()-t0)/1000;big(s.toFixed(2),'ثانية');r(-Math.abs(s-3))}}})}
+async function cannon(i){const goal=20+rnd(70);return new Promise(r=>{let on=false,p=0,t0;big('🎯 '+goal,'اضغط للقوة وفك عند الرقم');H={down(){on=true;t0=performance.now();animate(()=>!on,()=>{const x=((performance.now()-t0)/14)%200;p=Math.round(x<100?x:200-x);big(p,'الهدف '+goal)})},up(){if(!on)return;on=false;H={};big(p,'الهدف '+goal);r(-Math.abs(p-goal))}}})}
+async function stars(i){const n=6+rnd(9);big('⭐'.repeat(n),'عدّها زين');await sleep(1800);let c=0,last=performance.now();H={down(){c++;last=performance.now();big(c,'دوس بعدد النجوم')}};big('؟','دوس بعدد النجوم');await animate(()=>c>=25||performance.now()-last>(c?2000:6000),()=>{});big(c,'النجوم كانت '+n);return -Math.abs(c-n)}
+async function cards(i){let sum=0,last=performance.now();H={down(){if(sum>21)return;sum+=1+rnd(10);last=performance.now();big(sum,sum>21?'طلعت برّه! 💥':'دوس تسحب، استنى تثبّت')}};big(0,'گرّب من ٢١');await animate(()=>sum>21||performance.now()-last>(sum?2500:6000),()=>{});return sum>21?0:sum}
+async function mouse(i){let hits=0,at=0,mouse=rnd(9),stop=performance.now()+10000,tick=0;H={down(){if(at===mouse){hits++;mouse=(mouse+1+rnd(8))%9}else hits=Math.max(0,hits-1)}};
+ await animate(()=>performance.now()>stop,()=>{if(++tick%9===0)at=(at+1)%9;show(`<div>صيد الفار: ${hits}</div><div class="cells">${[...Array(9).keys()].map(k=>`<span class="${k===at?'on':''}">${k===mouse?'🐭':''}</span>`).join('')}</div>`)});return hits}
+async function stack(i){let w=.4,left=.3,level=0;while(level<12){const m=mover(Math.max(450,1200-level*70));let done=false;press().then(()=>done=true);const end=performance.now()+7000;let x=0;await animate(()=>done||performance.now()>end,()=>{x=m()*(1-w);show(`<div>الطابق ${level}</div><div class="track"><i style="left:${x*100}%;width:${w*100}%;background:#ffc94a"></i></div><div class="track"><i style="left:${left*100}%;width:${w*100}%;background:#c77b3a"></i></div>`)});const a=Math.max(x,left),b=Math.min(x+w,left+w);if(!done||b-a<.02)break;left=a;w=b-a;level++}big(level,'طابق 🧱');return level}
+async function bomb(){let who=rnd(N),done=false;const boom=performance.now()+6000+rnd(9000);big('💣 القنبلة','دوس حتى تمررها للبعدك');await sleep(2000);
+ const set=()=>{enable(i=>i===who);label(who,'مرّر 💣');big('💣','عند '+NAMES[who])};let ready=0;set();H={down(){if(done||performance.now()<ready)return;label(who,'دوس');who=(who+1)%N;ready=performance.now()+450;set()}};
+ await sleep(Math.max(500,boom-performance.now()));done=true;H={};enable(()=>false);const w=all().filter(i=>i!==who);award(w,1);big('💥','انفجرت بيد '+NAMES[who]+'، والباقين +1');await sleep(1800)}
+
+const S=true,T=false;
+const GAMES=[
+['🚦 الضوء الأخضر',S,reaction],
+['➕ جمع صح',S,()=>snap('المعادلة صحيحة',ok=>{const a=2+rnd(20),b=2+rnd(20);return txt(`<bdi dir="ltr">${a} + ${b} = ${a+b+(ok?0:pick([-2,-1,1,2]))}</bdi>`)},2600)],
+['✖️ ضرب صح',S,()=>snap('المعادلة صحيحة',ok=>{const a=2+rnd(9),b=2+rnd(9);return txt(`<bdi dir="ltr">${a} × ${b} = ${a*b+(ok?0:pick([-a,a,1,-1]))}</bdi>`)},2800)],
+['🎨 لون الكلمة',S,()=>snap('الكلمة تطابق لونها',ok=>{const c=[['أحمر','#ff5a5a'],['أزرق','#56a8ff'],['أخضر','#4fd17f'],['أصفر','#ffd84a']],a=rnd(4),b=ok?a:(a+1+rnd(3))%4;return txt(c[a][0],c[b][1])})],
+['👯 المتشابهين',S,()=>snap('الصورتين نفس الشي',ok=>{const a=rnd(5),b=ok?a:(a+1+rnd(4))%5;return txt(FRUIT[a]+' '+FRUIT[b])},1500)],
+['2️⃣ زوجي',S,()=>snap('الرقم زوجي',ok=>txt(2*(5+rnd(45))+(ok?0:1)),1300)],
+['💯 فوگ الخمسين',S,()=>snap('الرقم أكبر من ٥٠',ok=>txt(ok?51+rnd(49):1+rnd(50)),1200)],
+['🍉 صيد الفاكهة',S,()=>snap('تطلع فاكهة',ok=>txt(pick(ok?FRUIT:OTHER)),1100)],
+['🌍 العواصم',S,()=>snap('العاصمة صحيحة',ok=>pair(CAP,ok,' ← '),2600)],
+['🗣️ حچينا',S,()=>snap('المعنى صحيح',ok=>pair(IQ,ok,' = '),2600)],
+['⬆️ السهم',S,()=>snap('السهم لفوگ (مال اللي گدامه)',ok=>txt(ok?'↕️ فوگ':pick(['↔️ يمين','↔️ يسار','🔄 دوران','⏸️ وگف'])),1100)],
+['👆 سباق الدوس',S,race],
+['⏱️ خمس ثواني',S,five],
+['🎯 نص المسطرة',S,center],
+['🎈 البالونة',S,balloon],
+['🐈 عدّ البزازين',S,cats],
+['🎲 أكبر رقم',T,()=>turns('وقّف العداد على أكبر رقم',dice)],
+['🏹 التنشين',T,()=>turns('وقّف المؤشر بالأخضر',target)],
+['✊ ثلاث ثواني',T,()=>turns('اضغط ٣ ثواني بالضبط وفك',hold)],
+['💪 مقياس القوة',T,()=>turns('فك الزر عند الرقم المطلوب',cannon)],
+['⭐ عدّ النجوم',T,()=>turns('دوس بعدد النجوم اللي تشوفها',stars)],
+['🃏 واحد وعشرين',T,()=>turns('اسحب وگرّب من ٢١',cards)],
+['🐭 صيد الفار',T,()=>turns('دوس من المربع يوصل للفار',mouse)],
+['🧱 بناء البرج',T,()=>turns('رتّب الطابوگ فوگ بعضه',stack)],
+['💣 القنبلة',T,bomb]];
+
+function setup(){gen++;H={};$('game').hidden=true;$('setup').hidden=false}
+function sync(){[...$('list').children].forEach((b,i)=>b.setAttribute('aria-pressed',sel.has(i)));[...$('count').children].forEach((b,i)=>b.setAttribute('aria-pressed',i+1===N));$('go').textContent=sel.size?`ابدي (${sel.size} لعبة)`:'اختار لعبة';$('go').disabled=!sel.size}
+[1,2,3,4].forEach(n=>{const b=document.createElement('button');b.textContent=n;b.style.width='56px';b.onclick=()=>{N=n;sync()};$('count').append(b)});
+GAMES.forEach(([n,s],i)=>{const b=document.createElement('button');b.textContent=n+(s?'':' 🔁');b.onclick=()=>{sel.has(i)?sel.delete(i):sel.add(i);sync()};$('list').append(b)});
+$('all').onclick=()=>{GAMES.forEach((_,i)=>sel.add(i));sync()};
+$('none').onclick=()=>{sel.clear();sync()};
+$('five').onclick=()=>{sel.clear();while(sel.size<5)sel.add(rnd(25));sync()};
+function seats(){$('pt').textContent=$('pb').textContent='';btns=all().map(i=>{const b=document.createElement('button');b.style.background=COLORS[i];b.innerHTML=`<b>0</b><span>دوس</span>`;
+ const down=()=>{if(b.disabled)return;b.classList.add('down');H.down&&H.down(i)},up=()=>{if(!b.classList.contains('down'))return;b.classList.remove('down');H.up&&H.up(i)};
+ b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(x){}down()};b.onpointerup=b.onpointercancel=up;b.oncontextmenu=e=>e.preventDefault();
+ b.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();down()}};b.onkeyup=up;
+ const top=N===2?i===1:i>=2;$(top?'pt':'pb').append(b);return b});
+ $('pt').hidden=$('st').hidden=N===1}
+const tap=t=>new Promise(r=>{const g=gen;$('next').textContent=t;$('next').hidden=false;$('next').onclick=()=>{$('next').hidden=true;if(g===gen)r()}});
+$('go').onclick=async()=>{gen++;const list=[...sel].sort(()=>Math.random()-.5);score=Array(N).fill(0);$('setup').hidden=true;$('game').hidden=false;seats();
+ for(let k=0;k<list.length;k++){const [name,same,run]=GAMES[list[k]];$('title').textContent=`${name} (${k+1}/${list.length})`;points();enable(()=>false);big(name,same?'كلكم سوا':'بالتناوب');await tap('ابدي');await run();enable(()=>false)}
+ big('🏆 '+names(winners(score)),all().map(i=>NAMES[i]+': '+score[i]).join(' | '));await tap('من جديد');setup()};
+$('quit').onclick=()=>{$('next').hidden=true;setup()};
+sync();
+</script>
